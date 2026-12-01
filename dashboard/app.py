@@ -348,43 +348,6 @@ else:
 
 st.divider()
 
-st.subheader("🤖 NEXUS AI Incident Copilot")
-
-question = st.text_input(
-    "Ask NEXUS AI about your incidents:",
-    placeholder="Example: What is causing critical incidents?"
-)
-
-
-if question:
-
-    from src.incident_copilot.copilot_engine import (
-        search_incidents
-    )
-
-
-    results = search_incidents(
-        question
-    )
-
-
-    st.subheader("🔍 AI Investigation Results")
-
-
-    for result in results:
-
-        st.write(
-            f"**Relevance Score:** "
-            f"{result['similarity_score']}"
-        )
-
-        st.info(
-            result["document"]
-        )
-
-
-st.divider()
-
 st.header("🤖 NEXUS AI Incident Copilot")
 
 st.write(
