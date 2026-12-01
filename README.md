@@ -60,6 +60,23 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+### Rebuild the sample analysis outputs
+
+From the repository root, run the modules in this order:
+
+```bash
+python -m src.data_generator.generate_data
+python -m src.anomaly_detection.anomaly_model
+python -m src.incident_classification.severity_engine
+python -m src.root_cause.root_cause_engine
+python -m src.log_intelligence.generate_logs
+python -m src.log_intelligence.log_analyzer
+python -m src.forecasting.incident_predictor
+python -m src.incident_correlation.correlation_engine
+```
+
+These commands regenerate synthetic/demo telemetry and derived CSV outputs. They do not connect to a real production monitoring system.
+
 Start the API:
 
 ```bash
@@ -94,7 +111,7 @@ docker compose up --build
 - API docs: http://localhost:8000/docs
 - Dashboard: http://localhost:8501
 
-The compose configuration expects the repository root as the build context.
+The compose configuration expects the repository root as the build context. The Ollama service is not bundled in the containers; for LLM investigations, run Ollama on the host, pull `llama3.2:3b`, and ensure the host service is reachable from Docker.
 
 ## Tests
 
