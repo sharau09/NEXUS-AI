@@ -216,7 +216,13 @@ def monitor_incidents():
         exist_ok=True
     )
 
+    # Resume from existing metrics so container restarts do not replay old rows.
     processed_rows = 0
+    if REALTIME_FILE.is_file():
+        try:
+            processed_rows = len(pd.read_csv(REALTIME_FILE))
+        except (OSError, pd.errors.ParserError):
+            processed_rows = 0
 
     while True:
 
