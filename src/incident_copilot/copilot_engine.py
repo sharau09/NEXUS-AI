@@ -1,227 +1,71 @@
-import pandas as pd
+"""Lightweight TF-IDF retrieval over generated NEXUS incident evidence.
 
+Files are read at query time rather than during module import so the API and
+dashboard can start even before every analysis output has been generated.
+"""
 from pathlib import Path
 
+import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+BASE_DIR = Path(__file__).resolve().parents[2]
+PROCESSED_DIR = BASE_DIR / "data" / "processed"
 
-# ==========================================
-# PROJECT DIRECTORY
-# ==========================================
-
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-
-
-# ==========================================
-# DATA PATHS
-# ==========================================
-
-anomaly_path = (
-    BASE_DIR /
-    "data" /
-    "processed" /
-    "anomaly_results.csv"
+SOURCE_FILES = (
+    "anomaly_results.csv",
+    "log_analysis_results.csv",
+    "incident_correlation_results.csv",
 )
 
 
-logs_path = (
-    BASE_DIR /
-    "data" /
-    "processed" /
-    "log_analysis_results.csv"
-)
+def _documents_from_frame(frame: pd.DataFrame, label: str):
+    documents = []
+    for record in frame.fillna("").to_dict(orient="records"):
+        parts = [f"{key}: {value}" for key, value in record.items() if str(value).strip()]
+        if parts:
+            documents.append(f"{label}. " + ". ".join(parts))
+    return documents
 
 
-correlation_path = (
-    BASE_DIR /
-    "data" /
-    "processed" /
-    "incident_correlation_results.csv"
-)
+def load_documents():
+    documents = []
+    missing = []
+    for filename in SOURCE_FILES:
+        path = PROCESSED_DIR / filename
+        if not path.is_file():
+            missing.append(filename)
+            continue
+        frame = pd.read_csv(path)
+        documents.extend(_documents_from_frame(frame, filename.removesuffix(".csv")))
+    if not documents:
+        raise FileNotFoundError(
+            "No incident evidence is available. Generate the processed analysis CSV files first."
+        )
+    return documents, missing
 
 
-# ==========================================
-# LOAD DATA
-# ==========================================
+def search_incidents(question: str, top_k: int = 5):
+    """Return relevant evidence with similarity scores for a natural-language query."""
+    question = str(question).strip()
+    if not question:
+        return []
+    if top_k < 1:
+        raise ValueError("top_k must be at least 1.")
 
-anomaly_df = pd.read_csv(
-    anomaly_path
-)
+    documents, missing = load_documents()
+    vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
+    document_vectors = vectorizer.fit_transform(documents)
+    query_vector = vectorizer.transform([question])
+    scores = cosine_similarity(query_vector, document_vectors).ravel()
 
-
-logs_df = pd.read_csv(
-    logs_path
-)
-
-
-correlation_df = pd.read_csv(
-    correlation_path
-)
-
-
-print("All incident knowledge loaded successfully!")
-
-
-# ==========================================
-# CREATE KNOWLEDGE DOCUMENTS
-# ==========================================
-
-documents = []
-
-
-# Incident documents
-for _, row in anomaly_df.iterrows():
-
-    document = (
-        f"System incident. "
-        f"Timestamp: {row.get('timestamp', 'unknown')}. "
-        f"CPU usage: {row.get('cpu_usage', 'unknown')}. "
-        f"Memory usage: {row.get('memory_usage', 'unknown')}. "
-        f"API latency: {row.get('api_latency', 'unknown')}. "
-        f"Error rate: {row.get('error_rate', 'unknown')}. "
-        f"Severity: {row.get('severity', 'unknown')}. "
-        f"Root cause: {row.get('root_cause', 'unknown')}. "
-        f"Incident risk: {row.get('incident_risk', 'unknown')}."
-    )
-
-    documents.append(document)
-
-
-# Log documents
-for _, row in logs_df.iterrows():
-
-    document = (
-        f"System log. "
-        f"Service: {row.get('service', 'unknown')}. "
-        f"Level: {row.get('level', 'unknown')}. "
-        f"Message: {row.get('message', 'unknown')}."
-    )
-
-    documents.append(document)
-
-
-# Correlation documents
-for _, row in correlation_df.iterrows():
-
-    document = (
-        f"Incident correlation. "
-        f"Timestamp: {row.get('timestamp', 'unknown')}. "
-        f"Severity: {row.get('severity', 'unknown')}. "
-        f"Root cause: {row.get('root_cause', 'unknown')}. "
-        f"Incident risk: {row.get('incident_risk', 'unknown')}. "
-        f"Related log count: {row.get('related_log_count', 'unknown')}. "
-        f"Related logs: {row.get('sample_related_logs', 'unknown')}."
-    )
-
-    documents.append(document)
-
-
-print(
-    "Total knowledge documents:",
-    len(documents)
-)
-
-
-# ==========================================
-# CREATE VECTOR DATABASE
-# ==========================================
-
-vectorizer = TfidfVectorizer(
-    stop_words="english"
-)
-
-
-document_vectors = vectorizer.fit_transform(
-    documents
-)
-
-
-print(
-    "Knowledge base indexed successfully!"
-)
-
-
-# ==========================================
-# SEARCH FUNCTION
-# ==========================================
-
-def search_incidents(
-    question,
-    top_k=5
-):
-
-    question_vector = vectorizer.transform(
-        [question]
-    )
-
-
-    similarity_scores = cosine_similarity(
-        question_vector,
-        document_vectors
-    ).flatten()
-
-
-    top_indices = similarity_scores.argsort()[
-        ::-1
-    ][:top_k]
-
-
-    results = []
-
-
-    for index in top_indices:
-
-        results.append({
-
+    indices = scores.argsort()[::-1][:top_k]
+    results = [
+        {
             "document": documents[index],
-
-            "similarity_score": round(
-                float(
-                    similarity_scores[index]
-                ),
-                4
-            )
-
-        })
-
-
+            "similarity_score": round(float(scores[index]), 4),
+        }
+        for index in indices
+        if scores[index] > 0
+    ]
     return results
-
-
-# ==========================================
-# TEST COPILOT
-# ==========================================
-
-if __name__ == "__main__":
-
-    question = (
-        "What is causing critical incidents?"
-    )
-
-
-    results = search_incidents(
-        question
-    )
-
-
-    print("\nQUESTION:")
-
-    print(question)
-
-
-    print("\nTOP RESULTS:\n")
-
-
-    for result in results:
-
-        print(
-            "Similarity:",
-            result["similarity_score"]
-        )
-
-        print(
-            result["document"]
-        )
-
-        print("-" * 80)
