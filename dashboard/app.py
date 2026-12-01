@@ -21,17 +21,6 @@ from src.incident_copilot.history_manager import (
 )
 
 
-history = load_history()
-if st.button("🗑️ Clear Investigation History"):
-
-    clear_history()
-
-    st.success(
-        "Investigation history cleared successfully!"
-    )
-
-    st.rerun()
-   
 # ==========================================
 # PAGE CONFIGURATION
 # ==========================================
@@ -41,6 +30,12 @@ st.set_page_config(
     page_icon="🚀",
     layout="wide"
 )
+
+history = load_history()
+if st.button("🗑️ Clear Investigation History"):
+    clear_history()
+    st.success("Investigation history cleared successfully!")
+    st.rerun()
 
 
 # ==========================================
