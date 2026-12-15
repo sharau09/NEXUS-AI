@@ -1,5 +1,7 @@
 # NEXUS AI — AIOps Incident Intelligence
 
+[![CI](https://github.com/sharau09/NEXUS-AI/actions/workflows/tests.yml/badge.svg)](https://github.com/sharau09/NEXUS-AI/actions/workflows/tests.yml)
+
 NEXUS AI is an AIOps prototype for turning system telemetry and application logs into a more structured incident-investigation workflow. It combines anomaly detection, incident classification, log analysis and evidence-assisted investigation behind an API and dashboard.
 
 ## What it explores
